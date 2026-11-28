@@ -95,3 +95,6 @@ html[dir="rtl"] .page-directory a { font-size: 15px; }
 html[dir="rtl"] .post p,
 html[dir="rtl"] .faq-a { font-size: 19px; }
 html[dir="rtl"] .post li { font-size: 18px; }
+
+/* Phone contact bar: the quote arrow points the reading way */
+html[dir="rtl"] .mobile-cta-bar .mcb-quote svg{transform:scaleX(-1)}

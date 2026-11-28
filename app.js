@@ -14,6 +14,16 @@
       a.setAttribute('aria-current', 'page');
     }
   });
+  // Wide tables on phones: flag the ones that scroll sideways, and when the end is reached.
+  document.querySelectorAll('.table-wrap').forEach(wrap => {
+    const update = () => {
+      wrap.classList.toggle('is-scrollable', wrap.scrollWidth > wrap.clientWidth + 2);
+      wrap.classList.toggle('at-end', wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 2);
+    };
+    update();
+    wrap.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+  });
   const year = document.querySelector('#year');
   if (year) year.textContent = String(new Date().getFullYear());
 })();

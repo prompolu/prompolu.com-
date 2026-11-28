@@ -17,9 +17,8 @@
 .datasheet-link{display:inline-block;padding:3px 0}
 
 /* Long titles read better in sentence case than in condensed capitals */
-.blog-card h3,#comparaison-proches{font-family:var(--body);font-weight:600;text-transform:none;letter-spacing:-.01em;line-height:1.25}
+.blog-card h3{font-family:var(--body);font-weight:600;text-transform:none;letter-spacing:-.01em;line-height:1.25}
 .blog-card h3{font-size:clamp(19px,1.5vw,22px)}
-#comparaison-proches{font-size:clamp(22px,2vw,28px);max-width:32ch}
 
 /* Product pages: the product image sits in the hero, beside the title */
 .page-visual-product{aspect-ratio:1/1;border-radius:18px;background:#f1f0ec;max-height:520px}
@@ -107,6 +106,52 @@
 .consent-bar a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:640px){.local-actions .button{flex:1 1 100%}.branch-choice{padding:18px}}
 
-.procurement-links{padding:34px 0;border-top:1px solid var(--line)}
-.procurement-links h2{font:400 clamp(28px,3vw,42px)/1.2 var(--display);margin-bottom:14px}
+.procurement-links{padding:44px 0;background:#e9e2d7;border-top:0}
+.procurement-links h2{font:400 clamp(28px,3vw,42px)/1.2 var(--display);margin-bottom:14px;text-transform:uppercase}
 .procurement-links p{max-width:80ch;line-height:1.8;color:#4c4943}.procurement-links a{color:var(--bronze-dark);text-decoration:underline}
+
+/* Design critique, 28 Nov 2026: layout and readability only (no text, heading or link changes) */
+
+/* Phone contact bar, now on every page (moved from home.css) */
+.mobile-cta-bar{display:none}
+@media(max-width:640px){
+  body:has(.mobile-cta-bar){padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .mobile-cta-bar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(241,240,236,.95);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+  .mobile-cta-bar a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 6px;border-radius:99px;border:1px solid #cfc7b9;background:var(--paper);color:var(--ink);font:600 14px/1 var(--body);white-space:nowrap}
+  .mobile-cta-bar svg{width:18px;height:18px;stroke-width:1.6}
+  .mobile-cta-bar .mcb-quote{background:var(--bronze-dark);border-color:var(--bronze-dark);color:#fff}
+  body:has(.mobile-cta-bar) .consent-bar{bottom:calc(69px + env(safe-area-inset-bottom))}
+  .site-footer .back-top{margin-top:0}
+}
+@media(max-width:359px){
+  .mobile-cta-bar{gap:6px;padding-left:8px;padding-right:8px}
+  .mobile-cta-bar a svg{display:none}
+}
+
+/* Paragraphs in inline-styled text blocks had no gap between them */
+main div[style] > p + p{margin-top:1em}
+
+/* 12 px minimum for labels, captions, dates and the footer's bottom line */
+.spec-row .dim,.spec-row .sys-tag,.table-wrap thead th,.qf-field .opt,.blog-card time,.site-footer > span,.site-footer .back-top,
+.map-load .ml-sub,.contact-line .k,.map-label,.store-city,.map-open,.kicker,.page-hero-copy > .eyebrow,body.home-page .home-intro-heading .eyebrow{font-size:12px}
+
+/* 24 px minimum tap height (padding only, so nothing moves) */
+.page-directory a,.footer-resources a,.site-footer .back-top,.table-wrap td a,.blog-card a.more,.cat-detail,.contact-line .v a,
+.map-open,.post li > a,.desktop-nav > a,.nav-disclosure > summary,.sys-quote,.bardage-quote{padding-block:4px}
+
+/* Headings: no lone word on the last line */
+h1,h2{text-wrap:balance}
+
+/* Arabic links on French pages line up with the text, not the right edge */
+html[lang="fr"] p.lang-switch[dir="rtl"]{justify-content:flex-end}
+
+/* Contact form notes: a little darker (5.5:1) */
+.qf-note{color:#5C6066}
+
+/* Debromp screenshot on the home page: the decorative corner clipped its title */
+#debromp-teaser .v3d-teaser-media{border-radius:18px;padding:12px;background:#fbfaf7}
+
+/* Wide tables on phones: a hint and a fade on the cut-off edge (classes set by app.js) */
+.table-wrap.is-scrollable:not(.at-end){-webkit-mask-image:linear-gradient(to right,#000 80%,transparent);mask-image:linear-gradient(to right,#000 80%,transparent)}
+.table-wrap.is-scrollable::before{content:"Faites défiler le tableau →";display:block;position:sticky;left:0;padding:10px 14px 0;font:600 12px/1.4 var(--body);color:var(--bronze-dark)}
+html[lang="ar"] .table-wrap.is-scrollable::before{content:"اسحب لرؤية الجدول ←"}
