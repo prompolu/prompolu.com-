@@ -12,9 +12,9 @@ const fileFor = (url) => {
   return path.endsWith('/') ? path.slice(1) + 'index.html' : path.slice(1) + '.html';
 };
 
-test('all 53 public sitemap destinations match existing pages and self canonicals', () => {
-  assert.equal(locations.length, 53);
-  assert.equal(new Set(locations).size, 53);
+test('all 54 public sitemap destinations match existing pages and self canonicals', () => {
+  assert.equal(locations.length, 54);
+  assert.equal(new Set(locations).size, 54);
   const titles = new Set();
   const organizationDescriptions = new Set();
   for (const location of locations) {
@@ -51,7 +51,7 @@ test('all 53 public sitemap destinations match existing pages and self canonical
       }
     }
   }
-  assert.equal(titles.size, 53);
+  assert.equal(titles.size, 54);
   assert.equal(organizationDescriptions.size, 1);
   assert.doesNotMatch(read('llms.txt'), /https:\/\/prompolu\.com\/[^\s)]*\.html/);
 });
@@ -94,7 +94,7 @@ const jsonLdNodes = (page) => [...page.matchAll(/<script type="application\/ld\+
 
 test('guide structured data mirrors the visible headline, dates, breadcrumbs and FAQ', () => {
   const guides = locations.filter((l) => /\/conseils\/[^/]+$/.test(l));
-  assert.equal(guides.length, 8);
+  assert.equal(guides.length, 9);
   for (const location of guides) {
     const file = fileFor(location);
     const page = read(file);

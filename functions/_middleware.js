@@ -36,6 +36,7 @@ const PUBLIC_PAGES = new Set([
   '/conseils/prix-fenetre-aluminium-maroc',
   '/conseils/s53rp-ou-s46',
   '/conseils/glossaire-menuiserie-aluminium',
+  '/conseils/combien-de-barres-aluminium',
   '/visualisation-3d', '/debromp', '/showroom-sefrou', '/grossiste-aluminium-fes',
   '/distributeur-strugal-maroc', '/catalogue-strugal',
   '/accessoires-aluminium', '/tubes-profiles-aluminium', '/confidentialite',
