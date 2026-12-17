@@ -24,6 +24,7 @@ PROMPOLU ne fabrique pas d'ouvrages finis : c'est un grossiste/distributeur de m
 - [Visualisation 3D et réalité augmentée](https://prompolu.com/visualisation-3d): outil de réalité augmentée en marque blanche mis à disposition des menuisiers clients ; leur client voit la pergola, le garde-corps, la baie coulissante ou la menuiserie battante à taille réelle chez lui, depuis son téléphone.
 - [Debromp, logiciel de débitage aluminium](https://prompolu.com/debromp): logiciel de débitage et de calcul des profilés aluminium STRUGAL développé par PROMPOLU, pour Windows, Mac, iPhone et Android ; essai gratuit de 7 jours, puis licence à vie en paiement unique.
 - [Conseils](https://prompolu.com/conseils/): guides techniques pour menuisiers et fabricants.
+- [Trouver un menuisier aluminium à Fès et Sefrou](https://prompolu.com/menuisiers-aluminium-fes): PROMPOLU ne pose pas mais oriente gratuitement les particuliers vers des menuisiers professionnels de la région qui travaillent les systèmes STRUGAL (WhatsApp, téléphone).
 
 ## Pages en arabe
 
