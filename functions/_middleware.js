@@ -66,6 +66,7 @@ const PUBLIC_PAGES = new Set([
   '/ar-ma/aluminium-fes',
   '/ar-ma/aluminium-sefrou',
   '/ar-ma/debromp',
+  '/ar-ma/anwaa-aluminium-maghrib',
 ]);
 // Pages taken off the site: their old URLs send visitors to the closest live page.
 const REMOVED_PAGES = new Map([

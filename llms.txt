@@ -30,6 +30,7 @@ PROMPOLU ne fabrique pas d'ouvrages finis : c'est un grossiste/distributeur de m
 - [الألمنيوم في فاس](https://prompolu.com/ar-ma/aluminium-fes): version arabe de la page du magasin de Fès (grossiste en profilés et tubes aluminium, STRUGAL, adresse, horaires, livraison au Maroc).
 - [معرض STRUGAL بصفرو](https://prompolu.com/ar-ma/aluminium-sefrou): version arabe de la page du showroom STRUGAL de Sefrou (gamme exposée, visite, adresse, horaires).
 - [برنامج Debromp لتقطيع وحساب الألمنيوم](https://prompolu.com/ar-ma/debromp): version arabe de la page Debromp (logiciel de débitage et de calcul des profilés aluminium STRUGAL ; essai gratuit de 7 jours, licence à vie en paiement unique ; interface du logiciel en français ou en espagnol).
+- [أنواع الألمنيوم في المغرب](https://prompolu.com/ar-ma/anwaa-aluminium-maghrib): guide en arabe des noms des systèmes aluminium STRUGAL (coulissants, battants, mur rideau) et de leurs différences (poids, isolation, ouverture) ; prix sur devis.
 
 ## Formations pour menuisiers
 
