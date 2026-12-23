@@ -184,3 +184,8 @@ test('crawler files stay open to search and AI search bots', () => {
     assert.ok(listed.has(u), `llms.txt links to ${u}, which is not in the sitemap`);
   }
 });
+
+test('the undocumented « 18 ans » claim stays off the site', () => {
+  for (const { file, html } of pages) assert.doesNotMatch(html, /18 ans|18 سنة/, file);
+  assert.doesNotMatch(read('llms.txt'), /18 ans/);
+});
