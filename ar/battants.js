@@ -409,7 +409,7 @@ global.K3 = { MM, earcut, add, sub, sc, dot, cross, norm, rot, quat, X, Y, Z, NX
  *
  *  Fenetres STRUGAL (fiches strugal.ma) :
  *    S40    dormant 40, ouvrant 47, section de reference 89 mm, vitrage 27
- *    S46    dormant 46, canal europeen, vitrage 27, ouvrant galbe
+ *    S46    dormant 45, ouvrant 47, canal europeen, vitrage 27, ouvrant galbe
  *    S53RP+ dormant 53/60, ouvrant 60, polyamide 24 mm, vitrage jusqu'a 40
  *  Portes :
  *    S45C       porte coplanaire vitree, dormant et vantail de 45 mm,
@@ -440,10 +440,10 @@ const SYSTEMS = {
           bead:'biseau', face:'droit', frameGroove:true, wmax:1500, hmax:2400, kg:120,
           tag:'Battant canal européen, le plus accessible', note:'Rw 32 à 38 dB',
           src:'Dormant 40 mm, ouvrant 47 mm, section de référence dès 89 mm, vitrage jusqu’à 27 mm.'},
-  S46:   {label:'S46', kind:'fenetre', D:46, sd:54, Ff:44, Fsb:50, ov:8, g:24, tp:4, glass:27, pf:0, ps:0,
+  S46:   {label:'S46', kind:'fenetre', D:45, sd:47, Ff:44, Fsb:50, ov:8, g:24, tp:4, glass:27, pf:0, ps:0,
           bead:'galbe', face:'galbe', frameGroove:false, frameRound:true, wmax:1500, hmax:2400, kg:120,
           tag:'Battant, canal européen', note:'Rw 32 à 38 dB',
-          src:'Dormant 46 mm, canal européen, vitrage jusqu’à 27 mm, ouvrant galbé.'},
+          src:'Dormant 45 mm, ouvrant 47 mm, canal européen, vitrage jusqu’à 27 mm, ouvrant galbé.'},
   S53RP: {label:'S53RP+', kind:'fenetre', D:53, sd:60, Ff:48, Fsb:56, ov:8, g:28, tp:5, glass:40, pf:24, ps:24,
           bead:'droit', face:'droit', frameGroove:false, wmax:1500, hmax:2400, kg:120,
           tag:'Battant, rupture de pont thermique', note:'Rw ≤ 43 dB, Uw ≥ 1,6 W/m²K',
