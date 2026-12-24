@@ -12,7 +12,7 @@
 <script src="../vendor/qrcode.js"></script>
 <!-- ?v= : changer la valeur a chaque modification de ces scripts. Un
      telephone qui garde l'ancien fichier en cache casse la page. -->
-<script src="../gardecorps.js?v=20261114c"></script>
+<script src="../gardecorps.js?v=20261224a"></script>
 <script src="../rendu.js?v=20261114b" defer></script>
 <style>
 :root{
@@ -519,7 +519,7 @@ function specs(){
   }
   document.getElementById('sysHint').innerHTML = st.sys==='glassline'
     ? 'Glass Line — profil de base en U 125 × 90 mm, verre feuilleté, sans montant. Hauteur maxi <b>1,10 m</b>.'
-    : 'S80B — montants tous les 1,20 m maxi. Le nombre de barreaux est calculé pour garder un jour inférieur à <b>110 mm</b>.';
+    : 'S80B — montants tous les 1,00 m maxi. Le nombre de barreaux est calculé pour garder un jour inférieur à <b>110 mm</b>.';
   const L = nearest(st.L, AR_LEN);
   document.getElementById('sizeHint').innerHTML = arFallback()
     ? 'Sur ce téléphone, la vue réelle utilise la longueur standard la plus proche, <b>'

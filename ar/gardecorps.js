@@ -429,7 +429,7 @@ const PI=Math.PI;
 
 const GLASS = {'66.2':[6,6,0.76],'66.4':[6,6,1.52],'88.2':[8,8,0.76],'88.4':[8,8,1.52],
                '1010.2':[10,10,0.76],'1010.4':[10,10,1.52],'44.2':[4,4,0.76]};
-const POST_MAX=1200, BAR_GAP_MAX=110, PANEL_MAX=1500;
+const POST_MAX=1000, BAR_GAP_MAX=110, PANEL_MAX=1500;
 
 /* --------- verre feuillete : deux verres, film visible sur les chants --------- */
 function laminated(part, cx, cy, w, h, code, edges){
