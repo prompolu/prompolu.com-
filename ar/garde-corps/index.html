@@ -12,8 +12,8 @@
 <script src="../vendor/qrcode.js"></script>
 <!-- ?v= : changer la valeur a chaque modification de ces scripts. Un
      telephone qui garde l'ancien fichier en cache casse la page. -->
-<script src="../gardecorps.js?v=20261224a"></script>
-<script src="../rendu.js?v=20261114b" defer></script>
+<script src="../gardecorps.js?v=20261225a"></script>
+<script src="../rendu.js?v=20261225a" defer></script>
 <style>
 :root{
   --bg:#0e1116; --panel:#161b22; --line:#242c37; --txt:#e8edf3;
@@ -168,10 +168,10 @@ model-viewer{width:100%;height:56vh;min-height:300px;max-height:430px;
   </nav>
 
   <div class="stage">
-    <model-viewer id="mv" data-environment="studio-clair.hdr" data-shadow-softness="0.45"
+    <model-viewer id="mv" data-shadow-softness="0.45"
       camera-controls touch-action="pan-y"
-      shadow-intensity="1.1" exposure="1.05" environment-image="neutral"
-      camera-orbit="38deg 74deg auto" camera-target="auto auto auto"
+      shadow-intensity="1.1" environment-image="neutral"
+      camera-orbit="32deg 84deg auto" camera-target="auto auto auto" min-camera-orbit="auto auto 0.3m" max-camera-orbit="auto 97deg auto"
       interaction-prompt="none"
       ar ar-modes="webxr quick-look" ar-scale="fixed" ar-placement="floor"
       alt="Garde-corps aluminium et verre">
@@ -449,12 +449,13 @@ function toggle(id, key, after){
                   if(after) after(); refresh(); };
 }
 toggle('mc','mc'); toggle('enc','enc');
-toggle('led','led', ()=>{
+/* au bord d'une terrasse, de jour ou le soir (rendu.js) */
+function paintLed(){
   document.body.classList.toggle('night', st.led);
-  mv.exposure = st.led ? 0.42 : 1.05;
-  mv.shadowIntensity = st.led ? 0.4 : 1.1;
-});
-if(st.led){ document.body.classList.add('night'); mv.exposure=0.42; mv.shadowIntensity=0.4; }
+  mv.dataset.decor = JSON.stringify({nom:'jardin', bord:-0.11, soir:+st.led});
+}
+toggle('led','led', paintLed);
+paintLed();
 
 /* ---------- rendu ---------- */
 let blobURL = null, gcInfo = {};
@@ -488,19 +489,6 @@ function staticFile(ext){
   return `../models-gc/gc-${arVariant()}-${L}-${st.fin.id}.${ext}`;
 }
 function arTitle(){ return 'Garde-corps aluminium'; }
-/* fond de studio : le verre physique réfracte ce qu'il y a derrière lui
-   (sur un fond transparent, three.js le peindrait en blanc) ; retiré par
-   <model-viewer> pendant la vue réelle                               */
-(function(){
-  try{
-    const c=document.createElement('canvas'); c.width=1024; c.height=512;
-    const g=c.getContext('2d'), gr=g.createLinearGradient(0,0,0,512);
-    gr.addColorStop(0,'#cdb9a4'); gr.addColorStop(0.36,'#eadfd2'); gr.addColorStop(0.5,'#e4d4c2');
-    gr.addColorStop(0.53,'#c9b29b'); gr.addColorStop(0.72,'#9a8068'); gr.addColorStop(1,'#5a4637');
-    g.fillStyle=gr; g.fillRect(0,0,1024,512);
-    c.toBlob(b=>{ if(b) mv.setAttribute('skybox-image', URL.createObjectURL(b)+'#cyclo.png'); },'image/png');
-  }catch(e){}
-})();
 
 
 const fr = v => v.toFixed(2).replace('.', ',');
@@ -691,7 +679,7 @@ setTimeout(setupAR,1500);
 mv.addEventListener('load',()=>{ arGlass=false; setupAR(); });
 
 mv.addEventListener('load', ()=>{
-  mv.cameraOrbit='38deg 74deg auto'; mv.cameraTarget='auto auto auto';
+  mv.cameraOrbit='32deg 84deg auto'; mv.cameraTarget='auto auto auto';
   mv.jumpCameraToGoal();
 });
 

@@ -12,8 +12,8 @@
 <script src="../vendor/qrcode.js"></script>
 <!-- ?v= : changer la valeur a chaque modification de ces scripts. Un
      telephone qui garde l'ancien fichier en cache casse la page. -->
-<script src="../battants.js?v=20261224a"></script>
-<script src="../rendu.js?v=20261114b" defer></script>
+<script src="../battants.js?v=20261225a"></script>
+<script src="../rendu.js?v=20261225a" defer></script>
 <style>
 :root{
   --bg:#0e1116; --panel:#161b22; --line:#242c37; --txt:#e8edf3;
@@ -148,10 +148,10 @@ select:focus{outline:none;border-color:var(--accent)}
   </nav>
 
   <div class="stage">
-    <model-viewer id="mv" data-environment="studio-clair.hdr" data-shadow-softness="0.45"
+    <model-viewer id="mv" data-shadow-softness="0.45"
       camera-controls touch-action="pan-y"
-      shadow-intensity="1.1" exposure="1.05" environment-image="neutral"
-      camera-orbit="32deg 74deg auto" camera-target="auto auto auto"
+      shadow-intensity="1.1" environment-image="neutral"
+      camera-orbit="30deg 87deg auto" camera-target="auto auto auto" min-camera-orbit="auto auto 0.25m" max-camera-orbit="auto 100deg auto"
       interaction-prompt="none"
       ar ar-modes="webxr quick-look" ar-scale="fixed" ar-placement="wall"
       alt="Fenêtre battante aluminium">
@@ -237,6 +237,13 @@ select:focus{outline:none;border-color:var(--accent)}
     <div class="seg" id="tints"></div>
   </div>
 
+  <div class="sec">
+    <div class="lab">Affichage</div>
+    <div class="seg" id="views"></div>
+    <div class="seg" id="scene" style="margin-top:8px"></div>
+    <p class="hint">« Dans un mur » pose la menuiserie dans une ouverture. La vue réelle chez vous la montre seule.</p>
+  </div>
+
   <p class="note">Rendu 3D à l'échelle réelle. Les masses vues de dormant et
      d'ouvrant, non publiées, sont reconstituées. Les motifs fraisés des portes
      ALUDOORS ne sont pas reproduits. Cotes à confirmer par relevé sur site.</p>
@@ -292,6 +299,8 @@ const TINTS = [
    ar:{lin:[0.84,0.88,0.90], a:0.66, r:0.45}},
 ];
 const LEAVES = [1,2];
+const VIEWS = [{id:'int',nm:'Intérieur'},{id:'ext',nm:'Extérieur'}];
+const SCENES = [{id:1,nm:'Dans un mur'},{id:0,nm:'Produit seul'}];
 const MODES = [{id:'ferme',nm:'Fermé'},{id:'ouvert',nm:'Ouvert 95°'},
                {id:'oscillo',nm:'Oscillo-battant'}];
 /* bornes par famille : une fenetre et une porte n'ont pas les memes */
@@ -313,8 +322,12 @@ const st = {
   mode: pick(qs.get('m'), MODES.map(m=>m.id), 'ferme'),
   fin : FINISHES.find(f=>f.id===qs.get('f')) || FINISHES[0],
   tint: TINTS.find(t=>t.id===qs.get('t')) || TINTS[0],
+  mur : qs.get('mur')==='0' ? 0 : 1,
   W: 0, H: 0,
 };
+/* une porte d'entrée se regarde d'abord de l'extérieur */
+const firstView = () => S[st.sys].ext==='barre' ? 'ext' : 'int';
+let view = firstView();
 const B = () => BOUNDS[S[st.sys].kind];
 st.W = clamp(parseInt(qs.get('w'),10), B().wMin, B().wMax, B().w);
 st.H = clamp(parseInt(qs.get('h'),10), B().hMin, B().hMax, B().h);
@@ -325,6 +338,7 @@ function writeURL(){
   u.set('sys',st.sys); u.set('w',st.W); u.set('h',st.H);
   u.set('v',st.lv); u.set('m',st.mode);
   u.set('f',st.fin.id); u.set('t',st.tint.id);
+  if(!st.mur) u.set('mur','0');
   history.replaceState(null,'',location.pathname+'?'+u.toString());
   renderQR();
   const q = p ? '?p='+encodeURIComponent(p) : '';
@@ -369,20 +383,24 @@ sel.onchange=()=>{
     st.W=B().w; st.H=B().h;
     wIn.value=st.W; hIn.value=st.H;
   }
+  view=firstView(); mark(vHost, vHost.children[view==='ext'?1:0]);
   applyKind(); refresh();
 };
 
 function mark(host,btn){[...host.children].forEach(c=>c.setAttribute('aria-pressed',c===btn));}
-function seg(host,items,get,set){
+function seg(host,items,get,set,after){
   host.innerHTML='';
   items.forEach(it=>{
     const b=document.createElement('button');
     b.textContent=it.nm; b.dataset.id=it.id;
     b.setAttribute('aria-pressed',get()===it.id);
-    b.onclick=()=>{set(it.id);mark(host,b);refresh();};
+    b.onclick=()=>{set(it.id);mark(host,b);(after||refresh)();};
     host.appendChild(b);
   });
 }
+const vHost=document.getElementById('views');
+seg(vHost, VIEWS, ()=>view, v=>view=v, ()=>applyView(false));
+seg(document.getElementById('scene'), SCENES, ()=>st.mur, v=>st.mur=+v);
 seg(document.getElementById('leaves'),
     LEAVES.map(v=>({id:v,nm:v===1?'1 vantail':'2 vantaux'})), ()=>st.lv, v=>st.lv=+v);
 seg(document.getElementById('modes'), MODES, ()=>st.mode, v=>st.mode=v);
@@ -461,6 +479,8 @@ function refresh(){
     {system:st.sys, width:st.W/100, height:st.H/100, leaves:st.lv, mode:st.mode},
     {lin:hexLin(st.fin.hex.substr(1)), m:st.fin.m, r:st.fin.r}, null, st.tint);
   blobURL=out.url; swings=out.info.swings; lastSwing=out.info.swing; lastLeafW=out.info.out.leafW/1000;
+  /* le décor est ajouté à l'écran seulement (rendu.js), jamais dans le modèle */
+  mv.dataset.decor=JSON.stringify(st.mur ? {nom:'mur', l:st.W/100, h:st.H/100, d:S[st.sys].D/1000} : {nom:'studio'});
   mv.src=blobURL;
   syncAR(); specs(); writeURL();
 }
@@ -474,19 +494,6 @@ function staticFile(ext){
   return `../models-bt/bt-${s}-${door?1:st.lv}-${st.mode==='oscillo'&&door?'ferme':st.mode}-${st.fin.id}.${ext}`;
 }
 function arTitle(){ return S[st.sys].kind==='porte' ? 'Porte battante' : 'Fenêtre battante'; }
-/* fond de studio : le verre physique réfracte ce qu'il y a derrière lui
-   (sur un fond transparent, three.js le peindrait en blanc) ; retiré par
-   <model-viewer> pendant la vue réelle                               */
-(function(){
-  try{
-    const c=document.createElement('canvas'); c.width=1024; c.height=512;
-    const g=c.getContext('2d'), gr=g.createLinearGradient(0,0,0,512);
-    gr.addColorStop(0,'#cdb9a4'); gr.addColorStop(0.36,'#eadfd2'); gr.addColorStop(0.5,'#e4d4c2');
-    gr.addColorStop(0.53,'#c9b29b'); gr.addColorStop(0.72,'#9a8068'); gr.addColorStop(1,'#5a4637');
-    g.fillStyle=gr; g.fillRect(0,0,1024,512);
-    c.toBlob(b=>{ if(b) mv.setAttribute('skybox-image', URL.createObjectURL(b)+'#cyclo.png'); },'image/png');
-  }catch(e){}
-})();
 
 
 const fr=v=>v.toFixed(2).replace('.',',');
@@ -692,9 +699,11 @@ function openSceneViewer(){
 if(btnAND) btnAND.onclick = openSceneViewer;
 setTimeout(setupAR,1500);
 mv.addEventListener('load',()=>{ arGlass=false; setupAR(); });
-mv.addEventListener('load',()=>{
-  mv.cameraOrbit='32deg 74deg auto'; mv.cameraTarget='auto auto auto'; mv.jumpCameraToGoal();
-});
+function applyView(jump){
+  mv.cameraOrbit=(view==='ext'?'212deg':'30deg')+' 87deg auto'; mv.cameraTarget='auto auto auto';
+  if(jump) mv.jumpCameraToGoal();
+}
+mv.addEventListener('load',()=>applyView(true));
 
 applyKind();
 loadPartner();
