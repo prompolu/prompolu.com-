@@ -91,13 +91,21 @@ téléphone, prête à être posée sur sa terrasse.
 - Les `.usdz` (iPhone) ne peuvent pas être recolorés à la volée — Apple Quick
   Look charge un fichier figé. D'où un `.usdz` par taille **et** par teinte,
   aux lames inclinées.
-- **Rendu à l'écran** (`ar/rendu.js`, commun aux quatre pages) : éclairage
-  studio `ar/studio.hdr` (74 Ko, refait par `python3 ar/studio-hdr.py`),
-  couleurs « PBR Neutral » fidèles aux RAL, ombre portée nette au sol, vernis
-  satiné du thermolaquage, LED lumineuses. Les laques RAL sont rendues comme
-  une peinture (non métallique) ; RAL 9006 et l'anodisé restent métalliques.
-  Cela ne change que l'affichage dans le navigateur, pas les fichiers de la
-  vue réelle.
+- **Rendu à l'écran** (`ar/rendu.js`, commun aux quatre pages) : la vue est
+  calculée comme une photo. Pendant que le modèle tourne : une image simple.
+  À l'arrêt, elle s'affine en deux secondes environ (ombres douces, gorges
+  sombres, flou d'objectif, bords lisses), puis plus rien n'est calculé. Un
+  téléphone lent tourne avec une image moins fine, et retrouve la pleine
+  finesse à l'arrêt. Couleurs « PBR Neutral » fidèles aux RAL, laque satinée
+  à grain fin ; RAL 9006 et l'anodisé restent métalliques. Tout cela ne
+  change que l'affichage, pas les fichiers ni la vue réelle.
+- **Décors** (réglés par `data-decor` sur `<model-viewer>`) : studio, terrasse
+  de jour, terrasse du soir quand les LED sont allumées, et mur avec pièce et
+  jardin pour les baies et fenêtres. « Dans un mur » est l'affichage par
+  défaut ; `mur=0` dans le lien montre le produit seul. Dalles, parquet,
+  enduit et pelouse sont calculés. Les jardins `ar/jardin.jpg` et
+  `ar/jardin-soir.jpg` sont dessinés par `python3 ar/jardin.py` : ce ne sont
+  pas des photos, ne jamais les présenter comme un chantier.
 - **Détails des profils** (coulissant, battant, garde-corps, dessinés dans le
   navigateur) : angles coupés d'onglet à 45°, gorge d'ombre sur le dormant,
   parclose biseautée, joints EPDM noirs autour de chaque vitrage, joints de
@@ -127,12 +135,16 @@ téléphone, prête à être posée sur sa terrasse.
   gouttière et canal LED, lames profilées à joint, embouts, axes et bielle,
   lames animées ; Glass Line (profil en U, joints, embouts, verre feuilleté en
   panneaux, main courante en U) et S80B (platines, cache-platines, main
-  courante galbée, pinces à verre) ; battants S40, S46, S53RP+ (parcloses
+  courante galbée, pinces à verre, poteaux à 1 m au plus) ; battants S40, S46, S53RP+ (parcloses
   propres à chaque système, polyamide, fiches oscillo-battantes, compas,
   battement, ouverture animée) et portes S45C, ALUDOORS A400K et A200 4FH2
   (rainures et motifs indicatifs). Vue réelle : modèle affiché aux cotes
   exactes, comme pour le coulissant ; fichiers `models/`, `models-gc/`,
   `models-bt/` gardés en repli.
+- **Refaire les fichiers du S80B** : après tout changement de
+  `ar/gardecorps.js`, lancer `node ar/fichiers-gc.mjs` sur un Mac. Les 130
+  fichiers `ar/models-gc/gc-s80b-*` sont récrits avec les cotes de la page. Les
+  autres fichiers de repli gardent leur ancien dessin, aux bonnes cotes.
 - Poids : `.glb` ≈ 150 Ko, chargé en environ une seconde en 4G. La plupart des
   configurateurs 3D pèsent 5 à 20 Mo et le visiteur part avant la fin.
 

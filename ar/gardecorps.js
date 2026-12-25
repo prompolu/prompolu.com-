@@ -75,6 +75,12 @@ Mesh.prototype.tri=function(a,b,c,want){
   for(const p of [a,b,c]){ this.pos.push(p[0],p[1],p[2]); this.nrm.push(n[0],n[1],n[2]); }
   this.idx.push(base,base+1,base+2);
 };
+/* quad d'extrusion : deux aretes, une normale chacune */
+Mesh.prototype.quad=function(q,n0,n1){
+  const base=this.pos.length/3, w=add(n0,n1), nn=[n0,n1,n1,n0], tour=dot(cross(sub(q[1],q[0]),sub(q[2],q[0])),w)+dot(cross(sub(q[2],q[0]),sub(q[3],q[0])),w)<0;
+  q.forEach((p,i)=>{ this.pos.push(p[0],p[1],p[2]); this.nrm.push(nn[i][0],nn[i][1],nn[i][2]); });
+  this.idx.push(...(tour?[0,2,1,0,3,2]:[0,1,2,0,2,3]).map(i=>base+i));
+};
 /* polygone plan convexe, sommets partages (eventail) : leger */
 Mesh.prototype.flat=function(pts,want){
   const n=cross(sub(pts[1],pts[0]),sub(pts[2],pts[0]));
@@ -164,18 +170,29 @@ function sweep(mesh, poly, O, t, n, e, L, cutA, cutB, caps){
   const s1=i=> L/2-(cutB?cutB(poly[i][0],poly[i][1]):0);
   const P=(i,s)=>add(add(add(O,sc(t,s)),sc(n,poly[i][0])),sc(e,poly[i][1]));
   const N=poly.length;
+  /* aretes usinees : un petit chanfrein (moins de 4 mm) prend la normale de
+     ses voisins au prorata des longueurs, la lumiere tourne autour de
+     l'arete ; un angle franc reste franc. La geometrie ne change pas.     */
+  const g=poly.map((p,i)=>{ const q=poly[(i+1)%N], du=q[0]-p[0], dv=q[1]-p[1]; return ccw?[dv,-du]:[-dv,du]; });
+  const nor=(i,k)=>{ const p=g[(i+N-1)%N], q=g[i], a=Math.hypot(p[0],p[1]), b=Math.hypot(q[0],q[1]);
+    const w=Math.min(a,b)<4 && p[0]*q[0]+p[1]*q[1]>0.5*a*b ? [p[0]+q[0],p[1]+q[1]] : k; return norm(add(sc(n,w[0]),sc(e,w[1]))); };
   for(let i=0;i<N;i++){
-    const j=(i+1)%N, du=poly[j][0]-poly[i][0], dv=poly[j][1]-poly[i][1];
-    const o = ccw ? add(sc(n,dv),sc(e,-du)) : add(sc(n,-dv),sc(e,du));
-    const a=P(i,s0(i)), b=P(j,s0(j)), c=P(j,s1(j)), d=P(i,s1(i));
-    mesh.tri(a,b,c,o); mesh.tri(a,c,d,o);
+    const j=(i+1)%N; if(Math.hypot(g[i][0],g[i][1])<1e-9) continue;
+    mesh.quad([P(i,s0(i)),P(j,s0(j)),P(j,s1(j)),P(i,s1(i))], nor(i,g[i]), nor(j,g[i]));
   }
   if(caps===false) return;
+  /* caps = maillage sombre : bouts caches des onglets, pour que le joint
+     de coupe se lise comme un trait fin et jamais comme un filet clair    */
+  const fond=cut=>cut&&caps&&caps.tri?caps:mesh;
   const flat=[]; for(const p of poly) flat.push(p[0],p[1]);
   const T=earcut(flat);
-  for(let k=0;k<T.length;k+=3){
-    mesh.tri(P(T[k],s1(T[k])),P(T[k+1],s1(T[k+1])),P(T[k+2],s1(T[k+2])),t);
-    mesh.tri(P(T[k],s0(T[k])),P(T[k+1],s0(T[k+1])),P(T[k+2],s0(T[k+2])),sc(t,-1));
+  for(const [cut,s,w] of [[cutB,s1,t],[cutA,s0,sc(t,-1)]]){
+    const m=fond(cut), q=poly.map((_,i)=>P(i,s(i)));
+    if(cut){ for(let k=0;k<T.length;k+=3) m.tri(q[T[k]],q[T[k+1]],q[T[k+2]],w); continue; }
+    /* bout droit : sommets partages, plus leger */
+    const base=m.pos.length/3; for(const p of q){ m.pos.push(p[0],p[1],p[2]); m.nrm.push(w[0],w[1],w[2]); }
+    for(let k=0;k<T.length;k+=3){ const [a,b,c]=[T[k],T[k+1],T[k+2]], ok=dot(cross(sub(q[b],q[a]),sub(q[c],q[a])),w)>=0;
+      m.idx.push(base+a,base+(ok?b:c),base+(ok?c:b)); }
   }
 }
 /* extrusion lisse : sommets partages, normales moyennees (profils galbes,
@@ -209,6 +226,23 @@ function sweepSmooth(mesh, poly, O, t, n, e, L, caps){
   }
 }
 function prism(mesh, poly, C, a, b, t, len){ sweep(mesh, poly, C, t, a, b, len, null, null, true); }
+/* prisme a aretes adoucies (rayon r) : poignees, platines, embouts */
+function softPrism(mesh, poly, C, a, b, t, len, r){
+  const N=poly.length, ccw=area2(poly)>0, en=[], rings=[], nrs=[];
+  for(let i=0;i<N;i++){ const j=(i+1)%N, du=poly[j][0]-poly[i][0], dv=poly[j][1]-poly[i][1], l=Math.hypot(du,dv)||1;
+    en.push(ccw?[dv/l,-du/l]:[-dv/l,du/l]); }
+  const vn=en.map((e,i)=>{ const p=en[(i+N-1)%N], x=p[0]+e[0], y=p[1]+e[1], l=Math.hypot(x,y)||1; return [x/l,y/l]; });
+  for(const s of [-1,1]) for(let k=0;k<4;k++){
+    const q=(s<0?3-k:k)/3*Math.PI/2, inset=r*(1-Math.cos(q)), h=s*(len/2-r+r*Math.sin(q));
+    rings.push(poly.map((p,i)=>add(add(add(C,sc(a,p[0]-vn[i][0]*inset)),sc(b,p[1]-vn[i][1]*inset)),sc(t,h))));
+    nrs.push(vn.map(v=>norm(add(add(sc(a,v[0]*Math.cos(q)),sc(b,v[1]*Math.cos(q))),sc(t,s*Math.sin(q))))));
+  }
+  /* sens des faces : d'apres la normale du premier quad */
+  const u=sub(rings[4][0],rings[3][0]), w=sub(rings[3][1],rings[3][0]);
+  if(dot(cross(w,u),nrs[3][0])<0){ rings.forEach(x=>x.reverse()); nrs.forEach(x=>x.reverse()); }
+  mesh.smoothStrip(rings,nrs);
+  mesh.flat(rings[0],sc(t,-1)); mesh.flat(rings[7],t);
+}
 function box(mesh, c, s){
   prism(mesh, [[-s[0]/2,-s[1]/2],[s[0]/2,-s[1]/2],[s[0]/2,s[1]/2],[-s[0]/2,s[1]/2]], c, X, Y, Z, s[2]);
 }
@@ -220,14 +254,16 @@ function obox(mesh, c, a, b, t, sa, sb, st){
 function cyl(mesh, C, t, r, len, seg, caps){
   seg=seg||20; t=norm(t);
   const a=norm(Math.abs(t[1])<0.9 ? cross(t,Y) : cross(t,X)), b=cross(t,a);
-  const rings=[[],[]], nr=[[],[]];
-  for(let k=0;k<2;k++){
-    const c=add(C, sc(t,(k?1:-1)*len/2));
+  /* bouts fermes : arete adoucie de 0,6 mm, elle accroche la lumiere */
+  const c0=caps!==false&&r>3&&len>3?0.6:0, rings=[], nr=[];
+  for(const [s,x] of c0?[[-1,c0],[-1,0],[1,0],[1,c0]]:[[-1,0],[1,0]]){
+    const c=add(C, sc(t,s*(len/2-(x?0:c0)))), R=[], M=[];
     for(let i=0;i<seg;i++){ const ang=i/seg*Math.PI*2, d=add(sc(a,Math.cos(ang)),sc(b,Math.sin(ang)));
-      rings[k].push(add(c,sc(d,r))); nr[k].push(d); }
+      R.push(add(c,sc(d,r-x))); M.push(x?norm(add(d,sc(t,s))):d); }
+    rings.push(R); nr.push(M);
   }
   mesh.smoothStrip(rings, nr);
-  if(caps!==false) for(const k of [0,1]) mesh.flat(rings[k], sc(t,k?1:-1));
+  if(caps!==false) for(const k of [0,1]) mesh.flat(rings[k?rings.length-1:0], sc(t,k?1:-1));
 }
 /* tube a section quelconque le long d'un chemin polyligne (coudes en
    onglet), normales lisses autour de la section si smooth             */
@@ -260,7 +296,7 @@ function materials(o){
   const fin=o.finish, ext=o.finishExt||fin, tint=o.tint||{lin:[0.97,0.99,0.98],r:0.02,tr:0.96,att:[0.8,0.93,0.88],dist:0.045};
   const dark=(fin.lin[0]+fin.lin[1]+fin.lin[2])/3<0.08, metal=fin.m>=0.5;
   const alu=(f,name)=>({name, pbrMetallicRoughness:{baseColorFactor:[...f.lin,1], metallicFactor:f.m, roughnessFactor:f.r},
-    extensions:{KHR_materials_clearcoat:{clearcoatFactor:f.m>=0.5?0.12:0.45, clearcoatRoughnessFactor:0.28}}});
+    extensions:{KHR_materials_clearcoat:{clearcoatFactor:f.m>=0.5?0.15:0.5, clearcoatRoughnessFactor:0.34}}});
   const pbr=(name,c,m,r,extra)=>Object.assign({name, pbrMetallicRoughness:{baseColorFactor:c.length===4?c:[...c,1],metallicFactor:m,roughnessFactor:r}},extra||{});
   const glass={name:'verre', pbrMetallicRoughness:{baseColorFactor:[...tint.lin,1], metallicFactor:tint.refl||0, roughnessFactor:tint.r},
     extensions:{KHR_materials_transmission:{transmissionFactor:tint.tr}, KHR_materials_ior:{ior:1.52},
@@ -268,7 +304,7 @@ function materials(o){
   const groove=fin.lin.map(v=>v*0.32+0.004);
   const led = o.ledOn
     ? pbr('led',[1,0.96,0.88],0,0.3,{emissiveFactor:[1,0.92,0.78], extensions:{KHR_materials_emissive_strength:{emissiveStrength:6}}})
-    : pbr('led',[0.85,0.85,0.82],0,0.35,{extensions:{KHR_materials_transmission:{transmissionFactor:0.3}}});
+    : pbr('led',[0.85,0.85,0.82],0,0.35);
   return {
     alu:alu(fin,'alu'), alu_ext:alu(ext,'alu_ext'),
     panneau:Object.assign(alu(fin,'panneau'),{}),
@@ -278,23 +314,17 @@ function materials(o){
     brosse:pbr('brosse',[0.03,0.03,0.034],0,1),
     chambre:pbr('chambre',[0.05,0.05,0.052],0.3,0.75),
     verre:glass,
-    verre_chant:pbr('verre_chant',[0.16,0.36,0.30],0,0.15),
+    verre_chant:pbr('verre_chant',[0.03,0.115,0.085],0,0.06),
     pvb:pbr('pvb',[0.80,0.84,0.82],0,0.4),
     intercalaire:pbr('intercalaire',[0.62,0.63,0.64],0.9,0.38),
     intercalaire_noir:pbr('intercalaire_noir',[0.03,0.03,0.035],0,0.55),
     inox:pbr('inox',[0.66,0.66,0.67],1,0.22),
     chrome:pbr('chrome',[0.8,0.8,0.82],1,0.08),
-    quinc: dark ? pbr('quinc',[0.022,0.022,0.024],0.2,0.38,{extensions:{KHR_materials_clearcoat:{clearcoatFactor:0.6,clearcoatRoughnessFactor:0.2}}})
+    quinc: dark ? pbr('quinc',[0.028,0.029,0.031],0,0.36,{extensions:{KHR_materials_clearcoat:{clearcoatFactor:0.4,clearcoatRoughnessFactor:0.22}}})
          : (metal ? pbr('quinc',[0.75,0.75,0.76],1,0.3)
                   : pbr('quinc',fin.lin,fin.m,Math.max(0.25,fin.r-0.12),{extensions:{KHR_materials_clearcoat:{clearcoatFactor:0.6,clearcoatRoughnessFactor:0.2}}})),
     led,
     vis:pbr('vis',[0.55,0.55,0.56],1,0.35),
-    mur:pbr('mur',[0.80,0.77,0.72],0,0.92),
-    sol:pbr('sol',[0.55,0.50,0.44],0,0.35),
-    joint_sol:pbr('joint_sol',[0.36,0.33,0.30],0,0.9),
-    terrasse:pbr('terrasse',[0.33,0.32,0.30],0,0.85),
-    beton:pbr('beton',[0.58,0.57,0.55],0,0.9),
-    gazon:pbr('gazon',[0.045,0.075,0.028],0,0.95),
   };
 }
 
@@ -401,7 +431,7 @@ function stats(roots){
 
 global.K3 = { MM, earcut, add, sub, sc, dot, cross, norm, rot, quat, X, Y, Z, NX, NY, NZ,
   Mesh, Part, Node, area2, clip, extent, splitRPT, rrect, circle, shift, mirrorV,
-  sweep, sweepSmooth, prism, box, obox, cyl, pipe, s2l, hexLin, materials, toGLB, ease, keys, stats };
+  sweep, sweepSmooth, prism, softPrism, box, obox, cyl, pipe, s2l, hexLin, materials, toGLB, ease, keys, stats };
 })(typeof window!=='undefined'?window:globalThis);
 
 /* =====================================================================
@@ -536,7 +566,8 @@ function buildS80B(o){
   const postTop=H-topH;
   for(const x of xs){
     /* montant arrondi, platine et cache-platine */
-    prism(alu, rrect(post,post,3,3), [x,(base+postTop)/2,0], X, NZ, Y, postTop-base);
+    /* bouts caches (platine, main courante, traverses) : pas de face, fichiers plus legers */
+    sweep(alu, rrect(post,post,3,3), [x,(base+postTop)/2,0], Y, X, NZ, postTop-base, null, null, false);
     prism(alu, rrect(110,110,4,3), [x,4,0], X, NZ, Y, 8);
     prism(alu, rrect(96,96,10,4), [x,8+11,0], X, NZ, Y, 22);
     prism(alu, rrect(62,62,8,4), [x,8+22+2.5,0], X, NZ, Y, 5);
@@ -546,7 +577,7 @@ function buildS80B(o){
   for(const s of [-1,1]) prism(alu, handrailOutline(), [s*(L/2+8+2),postTop,0], Z, Y, X, 4);
   if(o.led) box(st.get('led'),[0,postTop+4.4,0],[L-20,0.8,17]);
   const rail=(y)=>{ for(let i=0;i<nb;i++){ const x0=xs[i]+post/2, x1=xs[i+1]-post/2;
-      prism(alu, rrect(40,botH,4,3), [(x0+x1)/2,y,0], Z, Y, X, x1-x0); } };
+      sweep(alu, rrect(40,botH,4,3), [(x0+x1)/2,y,0], X, Z, Y, x1-x0, null, null, false); } };
   rail(botY);
   const bar=20;
   let barTop=postTop, midY=null;
@@ -558,7 +589,7 @@ function buildS80B(o){
       const x0=xs[i]+post/2, clear=xs[i+1]-xs[i]-post;
       const n=Math.max(1,Math.ceil((clear-bar)/(bar+BAR_GAP_MAX)));
       const pitch=(clear)/(n+1);
-      for(let k=1;k<=n;k++){ prism(alu, rrect(bar,bar,2.5,2), [x0+k*pitch,(bLo+barTop)/2,0], X, NZ, Y, barTop-bLo); bars++; }
+      for(let k=1;k<=n;k++){ sweep(alu, rrect(bar,bar,2.5,2), [x0+k*pitch,(bLo+barTop)/2,0], Y, X, NZ, barTop-bLo, null, null, false); bars++; }
     }
   }
   if(infill==='mixte' || infill==='verre'){
@@ -578,21 +609,8 @@ function buildS80B(o){
           anchors:{end:[L/2,H/2,0], base:[xs[0],20,0], top:[0,H,0]}};
 }
 
-/* ------------------ mise en situation : dalle de balcon ------------------ */
-function context(root, L, glassline){
-  const c=new Node('dalle'), m=c.part;
-  const z0=-110, z1=1500, x0=-L/2-500, x1=L/2+500;
-  box(m.get('beton'),[0,-95,(z0+z1)/2],[x1-x0,170,z1-z0]);
-  box(m.get('sol'),[0,-5,(z0+z1)/2+40],[x1-x0,10,z1-z0-80]);
-  /* joints du carrelage 60 x 60 */
-  for(let x=x0+600; x<x1; x+=600) box(m.get('joint_sol'),[x,0.4,(z0+z1)/2+40],[3,1,z1-z0-80]);
-  for(let z=z0+80+600; z<z1; z+=600) box(m.get('joint_sol'),[0,0.4,z],[x1-x0,1,3]);
-  root.add(c);
-}
-
 function build(o){
   const r = (o.system==='s80b') ? buildS80B(o) : buildGlassLine(o);
-  if(o.context) context(r.root, o.length*1000, o.system!=='s80b');
   return r;
 }
 global.GardeCorps = {

@@ -12,8 +12,8 @@
 <script src="../vendor/qrcode.js"></script>
 <!-- ?v= : changer la valeur a chaque modification de ces scripts. Un
      telephone qui garde l'ancien fichier en cache casse la page. -->
-<script src="../coulissants.js?v=20261224a"></script>
-<script src="../rendu.js?v=20261114b" defer></script>
+<script src="../coulissants.js?v=20261225a"></script>
+<script src="../rendu.js?v=20261225a" defer></script>
 <style>
 :root{
   --bg:#0e1116; --panel:#161b22; --line:#242c37; --txt:#e8edf3;
@@ -170,9 +170,8 @@ select:focus{outline:none;border-color:var(--accent)}
   <div class="stage">
     <model-viewer id="mv"
       camera-controls touch-action="pan-y"
-      shadow-intensity="1" exposure="1.0" environment-image="neutral"
-      data-environment="studio-clair.hdr" data-shadow-softness="0.45"
-      camera-orbit="28deg 78deg auto" camera-target="auto auto auto"
+      shadow-intensity="1" environment-image="neutral" data-shadow-softness="0.45"
+      camera-orbit="28deg 86deg auto" camera-target="auto auto auto"
       min-camera-orbit="auto auto 0.18m" max-camera-orbit="auto 100deg auto"
       interaction-prompt="none"
       ar ar-modes="webxr quick-look" ar-scale="fixed" ar-placement="floor"
@@ -198,7 +197,7 @@ select:focus{outline:none;border-color:var(--accent)}
       Voir chez moi en 3D
     </button>
     <div class="views" id="views" role="group" aria-label="Points de vue"></div>
-    <!-- La vue réelle montre la baie seule : en coupe ou dans un mur,
+    <!-- La vue réelle montre la baie seule : en coupe,
          ce bouton remplace « Voir chez moi » et ramène à la baie. -->
     <button id="arnote" hidden>Voir la baie entière pour la vue réelle</button>
     <button id="qrbtn" aria-label="Ouvrir sur un téléphone">
@@ -342,7 +341,7 @@ const TINTS = [
 ];
 const LEAVES = [2,3,4];
 const OPENINGS = [{id:0,nm:'Fermés'},{id:1,nm:'Ouverts'}];
-const SCENES = [{id:0,nm:'Baie seule'},{id:1,nm:'Dans un mur'}];
+const SCENES = [{id:1,nm:'Dans un mur'},{id:0,nm:'Baie seule'}];
 const VIEWS = [
   {id:'ens',nm:'Ensemble'}, {id:'noeud',nm:'Nœud central'}, {id:'angle',nm:'Angle et seuil'},
   {id:'poignee',nm:'Poignée'}, {id:'ext',nm:'Extérieur'}, {id:'coupe',nm:'Coupe d’angle'},
@@ -367,7 +366,7 @@ const st = {
   tint: TINTS.find(t=>t.id===qs.get('t')) || TINTS[0],
   lev : qs.get('lev')==='1',
   n20 : qs.get('n20')==='1',
-  mur : qs.get('mur')==='1' ? 1 : 0,
+  mur : qs.get('mur')==='0' ? 0 : 1,
 };
 let view = 'ens';
 
@@ -378,7 +377,7 @@ function writeURL(){
   u.set('f',st.fin.id); if(s.pf && st.ext) u.set('fe',st.ext.id); u.set('t',st.tint.id);
   if(s.levageOpt && st.lev) u.set('lev','1');
   if(s.c20 && st.n20) u.set('n20','1');
-  if(st.mur) u.set('mur','1');
+  if(!st.mur) u.set('mur','0');
   history.replaceState(null,'',location.pathname+'?'+u.toString());
   renderQR();
   const q = p ? '?p='+encodeURIComponent(p) : '';
@@ -485,37 +484,21 @@ VIEWS.forEach(v=>{
 const m3=a=>a.map(v=>v.toFixed(3)+'m').join(' ');
 function applyView(jump){
   const A=info&&info.anchors, H=st.H/100;
-  let orbit='28deg 78deg auto', target='auto auto auto', fov='auto';
+  let orbit='28deg 86deg auto', target='auto auto auto', fov='auto';
   if(view==='coupe'){ orbit='44deg 56deg auto'; }
   else if(view==='noeud'&&A){ target=m3([A.meet[0],H*0.42,A.meet[2]]); orbit='36deg 68deg 1.9m'; fov='30deg'; }
   else if(view==='angle'&&A){ target=m3([A.corner[0]+0.22,0.2,A.corner[2]]); orbit='40deg 62deg 1.35m'; fov='30deg'; }
   else if(view==='poignee'&&A&&A.handle){ target=m3(A.handle); orbit='38deg 76deg 1.15m'; fov='30deg'; }
-  else if(view==='ext'){ orbit='208deg 78deg auto'; }
+  else if(view==='ext'){ orbit='208deg 86deg auto'; }
   mv.fieldOfView=fov; mv.cameraTarget=target; mv.cameraOrbit=orbit;
   if(jump) mv.jumpCameraToGoal();
 }
-
-/* ---------- fond de studio ----------
-   Le verre physique refracte ce qu'il y a derriere lui : il lui faut un
-   fond dans la scene (sur un fond transparent, three.js le peint en
-   blanc). Cyclo chaud, dans les tons de la scene. Retire par
-   <model-viewer> pendant la vue reelle.                               */
-(function(){
-  try{
-    const c=document.createElement('canvas'); c.width=1024; c.height=512;
-    const g=c.getContext('2d'), gr=g.createLinearGradient(0,0,0,512);
-    gr.addColorStop(0,'#cdb9a4'); gr.addColorStop(0.36,'#eadfd2'); gr.addColorStop(0.5,'#e4d4c2');
-    gr.addColorStop(0.53,'#c9b29b'); gr.addColorStop(0.72,'#9a8068'); gr.addColorStop(1,'#5a4637');
-    g.fillStyle=gr; g.fillRect(0,0,1024,512);
-    c.toBlob(b=>{ if(b) mv.setAttribute('skybox-image', URL.createObjectURL(b)+'#cyclo.png'); },'image/png');
-  }catch(e){}
-})();
 
 /* ---------- rendu ---------- */
 let blobURL=null, info=null, pendingView=true;
 function opts(){
   return {system:st.sys, width:st.W/100, height:st.H/100, leaves:st.lv, opening:st.op,
-          levage:st.lev, noeud20:st.n20, context:!!st.mur && view!=='coupe', coupe:view==='coupe'};
+          levage:st.lev, noeud20:st.n20, coupe:view==='coupe'};
 }
 function refresh(resetView){
   const s=S[st.sys];
@@ -528,6 +511,8 @@ function refresh(resetView){
   blobURL=r.url; info=r.info;
   if(resetView) pendingView=true;
   arGlass=false;
+  /* le decor est ajoute a l'ecran seulement (rendu.js), jamais dans le modele */
+  mv.dataset.decor=JSON.stringify(st.mur && view!=='coupe' ? {nom:'mur', l:st.W/100, h:st.H/100, d:info.D/1000} : {nom:'studio'});
   mv.src=blobURL;
   syncAR(); specs(); writeURL(); setupAR();
 }
@@ -703,7 +688,7 @@ const arNote = document.getElementById('arnote');
 const AR_W = {2:240, 3:360, 4:480};      /* cotes des modeles statiques */
 let arGlass=false, iosStatic=false, xrFailed=false;
 
-const arAllowed = () => view!=='coupe' && !st.mur;
+const arAllowed = () => view!=='coupe';
 function staticFile(ext){
   return `../models-co/co-${C.arFamily(st.sys)}-${st.lv}-${st.fin.id}${st.op?'-ouvert':''}.${ext}`;
 }
@@ -780,7 +765,6 @@ document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible' && arGlass && IS_IOS) setTimeout(()=>glassForAR(false),1500);
 });
 arNote.onclick=()=>{
-  st.mur=0; mark(document.getElementById('scene'), document.getElementById('scene').children[0]);
   view='ens'; mark(vHost, vHost.children[0]);
   refresh(true);
 };

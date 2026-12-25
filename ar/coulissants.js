@@ -65,6 +65,7 @@ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const sc=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const L=Math.hypot(a[0],a[1],a[2])||1; return [a[0]/L,a[1]/L,a[2]/L];};
 const X=[1,0,0], Y=[0,1,0], Z=[0,0,1];
 const NX=[-1,0,0], NY=[0,-1,0], NZ=[0,0,-1];
 
@@ -86,6 +87,21 @@ Mesh.prototype.flat=function(pts,want){
   const L=Math.hypot(want[0],want[1],want[2]), w=sc(want,1/L), base=this.pos.length/3;
   for(const p of pts){ this.pos.push(p[0],p[1],p[2]); this.nrm.push(w[0],w[1],w[2]); }
   for(let i=1;i<pts.length-1;i++) this.idx.push(base,base+i,base+i+1);
+};
+/* quad d'extrusion : deux aretes, une normale chacune */
+Mesh.prototype.quad=function(q,n0,n1){
+  const base=this.pos.length/3, w=add(n0,n1), nn=[n0,n1,n1,n0], tour=dot(cross(sub(q[1],q[0]),sub(q[2],q[0])),w)+dot(cross(sub(q[2],q[0]),sub(q[3],q[0])),w)<0;
+  q.forEach((p,i)=>{ this.pos.push(p[0],p[1],p[2]); this.nrm.push(nn[i][0],nn[i][1],nn[i][2]); });
+  this.idx.push(...(tour?[0,2,1,0,3,2]:[0,1,2,0,2,3]).map(i=>base+i));
+};
+/* surface lisse : bande de quads a normales partagees */
+Mesh.prototype.smoothStrip=function(rings, normals){
+  const base=this.pos.length/3, n=rings[0].length;
+  rings.forEach((R,k)=>R.forEach((p,i)=>{ const q=normals[k][i]; this.pos.push(p[0],p[1],p[2]); this.nrm.push(q[0],q[1],q[2]); }));
+  for(let k=0;k<rings.length-1;k++) for(let i=0;i<n;i++){
+    const j=(i+1)%n, a=base+k*n+i, b=base+k*n+j, c=base+(k+1)*n+j, d=base+(k+1)*n+i;
+    this.idx.push(a,b,c, a,c,d);
+  }
 };
 function Part(){ this.m={}; }
 Part.prototype.get=function(mat){ return this.m[mat] || (this.m[mat]=new Mesh()); };
@@ -140,23 +156,51 @@ function sweep(mesh, poly, O, t, n, e, L, cutA, cutB, caps){
   const s1=i=> L/2-(cutB?cutB(poly[i][0],poly[i][1]):0);
   const P=(i,s)=>add(add(add(O,sc(t,s)),sc(n,poly[i][0])),sc(e,poly[i][1]));
   const N=poly.length;
+  /* aretes usinees : un petit chanfrein (moins de 4 mm) prend la normale de
+     ses voisins au prorata des longueurs, la lumiere tourne autour de
+     l'arete ; un angle franc reste franc. La geometrie ne change pas.     */
+  const g=poly.map((p,i)=>{ const q=poly[(i+1)%N], du=q[0]-p[0], dv=q[1]-p[1]; return ccw?[dv,-du]:[-dv,du]; });
+  const nor=(i,k)=>{ const p=g[(i+N-1)%N], q=g[i], a=Math.hypot(p[0],p[1]), b=Math.hypot(q[0],q[1]);
+    const w=Math.min(a,b)<4 && p[0]*q[0]+p[1]*q[1]>0.5*a*b ? [p[0]+q[0],p[1]+q[1]] : k; return norm(add(sc(n,w[0]),sc(e,w[1]))); };
   for(let i=0;i<N;i++){
-    const j=(i+1)%N, du=poly[j][0]-poly[i][0], dv=poly[j][1]-poly[i][1];
-    const o = ccw ? add(sc(n,dv),sc(e,-du)) : add(sc(n,-dv),sc(e,du));
-    const a=P(i,s0(i)), b=P(j,s0(j)), c=P(j,s1(j)), d=P(i,s1(i));
-    mesh.tri(a,b,c,o); mesh.tri(a,c,d,o);
+    const j=(i+1)%N; if(Math.hypot(g[i][0],g[i][1])<1e-9) continue;
+    mesh.quad([P(i,s0(i)),P(j,s0(j)),P(j,s1(j)),P(i,s1(i))], nor(i,g[i]), nor(j,g[i]));
   }
   if(caps===false) return;
+  /* caps = maillage sombre : bouts caches des onglets, pour que le joint
+     de coupe se lise comme un trait fin et jamais comme un filet clair    */
+  const fond=cut=>cut&&caps&&caps.tri?caps:mesh;
   const flat=[]; for(const p of poly) flat.push(p[0],p[1]);
   const T=earcut(flat);
-  for(let k=0;k<T.length;k+=3){
-    mesh.tri(P(T[k],s1(T[k])),P(T[k+1],s1(T[k+1])),P(T[k+2],s1(T[k+2])),t);
-    mesh.tri(P(T[k],s0(T[k])),P(T[k+1],s0(T[k+1])),P(T[k+2],s0(T[k+2])),sc(t,-1));
+  for(const [cut,s,w] of [[cutB,s1,t],[cutA,s0,sc(t,-1)]]){
+    const m=fond(cut), q=poly.map((_,i)=>P(i,s(i)));
+    if(cut){ for(let k=0;k<T.length;k+=3) m.tri(q[T[k]],q[T[k+1]],q[T[k+2]],w); continue; }
+    /* bout droit : sommets partages, plus leger */
+    const base=m.pos.length/3; for(const p of q){ m.pos.push(p[0],p[1],p[2]); m.nrm.push(w[0],w[1],w[2]); }
+    for(let k=0;k<T.length;k+=3){ const [a,b,c]=[T[k],T[k+1],T[k+2]], ok=dot(cross(sub(q[b],q[a]),sub(q[c],q[a])),w)>=0;
+      m.idx.push(base+a,base+(ok?b:c),base+(ok?c:b)); }
   }
 }
 /* prisme : polygone (x,y) dans le plan (a,b), epaisseur le long de t,
    centre en C */
 function prism(mesh, poly, C, a, b, t, len){ sweep(mesh, poly, C, t, a, b, len, null, null, true); }
+/* prisme a aretes adoucies (rayon r) : poignees, platines, embouts */
+function softPrism(mesh, poly, C, a, b, t, len, r){
+  const N=poly.length, ccw=area2(poly)>0, en=[], rings=[], nrs=[];
+  for(let i=0;i<N;i++){ const j=(i+1)%N, du=poly[j][0]-poly[i][0], dv=poly[j][1]-poly[i][1], l=Math.hypot(du,dv)||1;
+    en.push(ccw?[dv/l,-du/l]:[-dv/l,du/l]); }
+  const vn=en.map((e,i)=>{ const p=en[(i+N-1)%N], x=p[0]+e[0], y=p[1]+e[1], l=Math.hypot(x,y)||1; return [x/l,y/l]; });
+  for(const s of [-1,1]) for(let k=0;k<4;k++){
+    const q=(s<0?3-k:k)/3*Math.PI/2, inset=r*(1-Math.cos(q)), h=s*(len/2-r+r*Math.sin(q));
+    rings.push(poly.map((p,i)=>add(add(add(C,sc(a,p[0]-vn[i][0]*inset)),sc(b,p[1]-vn[i][1]*inset)),sc(t,h))));
+    nrs.push(vn.map(v=>norm(add(add(sc(a,v[0]*Math.cos(q)),sc(b,v[1]*Math.cos(q))),sc(t,s*Math.sin(q))))));
+  }
+  /* sens des faces : d'apres la normale du premier quad */
+  const u=sub(rings[4][0],rings[3][0]), w=sub(rings[3][1],rings[3][0]);
+  if(dot(cross(w,u),nrs[3][0])<0){ rings.forEach(x=>x.reverse()); nrs.forEach(x=>x.reverse()); }
+  mesh.smoothStrip(rings,nrs);
+  mesh.flat(rings[0],sc(t,-1)); mesh.flat(rings[7],t);
+}
 function box(mesh, c, s){ /* boite alignee, centre c, tailles s */
   prism(mesh, [[-s[0]/2,-s[1]/2],[s[0]/2,-s[1]/2],[s[0]/2,s[1]/2],[-s[0]/2,s[1]/2]], c, X, Y, Z, s[2]);
 }
@@ -332,7 +376,7 @@ function build(o){
   const Fi = S.C/2;                          /* montant de chicane, face vue */
   const gap = pitch-sd;                      /* jeu entre deux vantaux */
 
-  const P = {static:new Part(), leaves:[], wall:null};
+  const P = {static:new Part(), leaves:[]};
   const st = P.static;
   const matExt = rpt ? 'alu_ext' : 'alu';
 
@@ -356,14 +400,14 @@ function build(o){
     const O=[s*W/2, H/2, 0], n=s<0?X:NX;
     for(const q of jambParts)
       sweep(st.get(q.mat), q.poly, O, Y, n, Z, H,
-            sillMitre? mit : null, mitred? mit : null);
+            sillMitre? mit : null, mitred? mit : null, st.get('joint'));
   }
   /* traverse haute */
   for(const q of headParts)
-    sweep(st.get(q.mat), q.poly, [0,H,0], X, NY, Z, W, mitred?mit:cope, mitred?mit:cope);
+    sweep(st.get(q.mat), q.poly, [0,H,0], X, NY, Z, W, mitred?mit:cope, mitred?mit:cope, st.get('joint'));
   /* seuil */
   for(const q of sillParts)
-    sweep(st.get(q.mat), q.poly, [0,0,0], X, Y, Z, W, sillMitre?mit:cope, sillMitre?mit:cope);
+    sweep(st.get(q.mat), q.poly, [0,0,0], X, Y, Z, W, sillMitre?mit:cope, sillMitre?mit:cope, st.get('joint'));
   /* rails inox des seuils plats */
   if(S.seuil!=='std'){
     for(const zc of tracks){
@@ -446,7 +490,7 @@ function build(o){
     const stile=(sp, x, n, kind)=>{
       const onglet = mitV && kind==='out';
       for(const q of sp.parts)
-        sweep(part.get(q.mat), q.poly, [x,(yb+yt)/2,zc], Y, n, Z, legH, onglet?mit:null, onglet?mit:null);
+        sweep(part.get(q.mat), q.poly, [x,(yb+yt)/2,zc], Y, n, Z, legH, onglet?mit:null, onglet?mit:null, part.get('joint'));
     };
     stile(L, xl, X, kl); stile(R, xr, NX, kr);
     /* traverses */
@@ -454,7 +498,7 @@ function build(o){
     const rail=(sp,y,n)=>{
       for(const q of sp.parts)
         sweep(part.get(q.mat), q.poly, [(xl+xr)/2,y,zc], X, n, Z, legW,
-              (mitV&&kl==='out')?mit:copeL, (mitV&&kr==='out')?mit:copeR);
+              (mitV&&kl==='out')?mit:copeL, (mitV&&kr==='out')?mit:copeR, part.get('joint'));
     };
     rail(T, yt, NY); rail(B, yb, Y);
     /* crochets d'emboitement + joint brosse au noeud central. Chaque
@@ -538,18 +582,6 @@ function build(o){
   anchors.corner=[ (-W/2+S.Ff)*MM, S.Ff*MM, D/2*MM ];
   anchors.sill=[ 0, 0.02, 0 ];
 
-  /* ---------- mise en situation (vue 3D seulement, pas la vue reelle) ---------- */
-  if(o.context){
-    const wall=new Part(), m=wall.get('mur'), f=wall.get('sol'), te=wall.get('terrasse');
-    const T=200, zf=-D/2-20, zWall=zf+T/2, side=650, top=450;
-    box(m, [-W/2-side/2, (H+top)/2, zWall], [side, H+top, T]);
-    box(m, [ W/2+side/2, (H+top)/2, zWall], [side, H+top, T]);
-    box(m, [0, H+top/2, zWall], [W, top, T]);
-    const zi=zf+T;                               /* nu interieur */
-    box(f, [0,-10, (-D/2+zi+1500)/2], [W+2*side, 20, zi+1500+D/2]);
-    box(te,[0,-12, -D/2-700], [W+2*side, 20, 1400]);
-    P.wall=wall;
-  }
   /* largeur du plus grand vantail, et passage libre de chaque vantail
      ouvert (de la levre du dormant a l'arete du vantail ouvert)        */
   const leafW = Math.max(...P.leaves.map(l=>l.x[1]-l.x[0]));
@@ -631,16 +663,20 @@ function buildCorner(o){
   const span=D-2*lipT-6, pitch=span/2, tracks=[-span/2+pitch*0.5, -span/2+pitch*1.5];
   const sd=Math.min(S.sd,pitch-3), g=Math.min(S.g,sd-9), tp=Math.min(S.tp,g/3);
   const Fs = S.Fv+EMB, FsH = S.cacheH ? EMB+HID : Fs;
-  const P={static:new Part(), leaves:[], wall:null}, st=P.static;
+  const P={static:new Part(), leaves:[]}, st=P.static;
   const matExt = rpt ? 'alu_ext' : 'alu';
   const fr=frameProfile(S,tracks,'std');
   const sl= S.seuil==='std' ? fr : S.seuil==='encastre' ? frameProfile(S,tracks,'encastre',!!S.cacheH) : sillProfile(S,tracks);
   const mitred=S.joint==='onglet', sillMitre=mitred && S.seuil==='std';
   const mit=u=>u+0.2, cope=(u,v)=>extent([fr.poly],v)+0.05;
   const ch=st.get('chambre');
+  /* tranche sciee : l'aluminium nu apparait, la laque reste en surface */
+  const scie=(q,O,n,e,t)=>{ if(q.mat!=='polyamide') prism(st.get('brut'), q.poly, O, n, e, t, 0.06); };
   /* dormant : montant gauche et seuil, scies net en bout */
-  for(const q of framePartsOf(fr,S,rpt)) sweep(st.get(q.mat), q.poly, [0,L/2,0], Y, X, Z, L, sillMitre?mit:null, null);
-  for(const q of framePartsOf(sl,S,rpt)) sweep(st.get(q.mat), q.poly, [L/2,0,0], X, Y, Z, L, sillMitre?mit:cope, null);
+  for(const q of framePartsOf(fr,S,rpt)) sweep(st.get(q.mat), q.poly, [0,L/2,0], Y, X, Z, L, sillMitre?mit:null, null, st.get('joint'));
+  for(const q of framePartsOf(sl,S,rpt)) sweep(st.get(q.mat), q.poly, [L/2,0,0], X, Y, Z, L, sillMitre?mit:cope, null, st.get('joint'));
+  for(const q of framePartsOf(fr,S,rpt)) scie(q,[0,L,0],X,Z,Y);
+  for(const q of framePartsOf(sl,S,rpt)) scie(q,[L,0,0],Y,Z,X);
   chamberQuads(ch, frameChambers(S,fr,tracks,rpt), [0,L,0], X, Z, Y);
   chamberQuads(ch, frameChambers(S,sl,S.seuil==='std'?tracks:[],rpt), [L,0,0], Y, Z, X);
   if(S.seuil!=='std'){
@@ -673,9 +709,11 @@ function buildCorner(o){
   };
   const Ls=sashParts(FL), Bs=sashParts(Fb);
   const mitV=mitred;
-  for(const q of Ls.parts) sweep(st.get(q.mat), q.poly, [xl,(yb+yT)/2,zc], Y, X, Z, yT-yb, mitV?mit:null, null);
+  for(const q of Ls.parts) sweep(st.get(q.mat), q.poly, [xl,(yb+yT)/2,zc], Y, X, Z, yT-yb, mitV?mit:null, null, st.get('joint'));
   const copeL=(u,v)=>extent([Ls.pr.poly],v)+0.15;
-  for(const q of Bs.parts) sweep(st.get(q.mat), q.poly, [(xl+xR)/2,yb,zc], X, Y, Z, xR-xl, mitV?mit:copeL, null);
+  for(const q of Bs.parts) sweep(st.get(q.mat), q.poly, [(xl+xR)/2,yb,zc], X, Y, Z, xR-xl, mitV?mit:copeL, null, st.get('joint'));
+  for(const q of Ls.parts) scie(q,[xl,yT,zc],X,Z,Y);
+  for(const q of Bs.parts) scie(q,[xR,yb,zc],Y,Z,X);
   chamberQuads(ch, sashChambers(FL,rbF(FL),sd,rpt,Ls.pw), [xl,yT,zc], X, Z, Y);
   chamberQuads(ch, sashChambers(Fb,rbF(Fb),sd,rpt,Bs.pw), [xR,yb,zc], Y, Z, X);
   /* double vitrage, scie avec le vantail */
@@ -711,19 +749,19 @@ function handleGeom(kind, part, x, y, z){
   if(kind==='tirage'){      /* poignee de tirage : barre sur deux pieds */
     const L=340, e=L/2-34;
     for(const k of [-1,1]){
-      prism(q, rrect(22,44,8,4), [x,y+k*e,z+1.5], X, Y, Z, 3);        /* embase */
-      prism(q, circle(8,18), [x,y+k*e,z+18], X, Y, Z, 32);            /* pied */
+      softPrism(q, rrect(22,44,8,6), [x,y+k*e,z+1.5], X, Y, Z, 3, 1);   /* embase */
+      softPrism(q, circle(8,24), [x,y+k*e,z+18], X, Y, Z, 34, 1);     /* pied */
     }
-    prism(q, rrect(22,L,10,6), [x,y,z+42], X, Y, Z, 18);              /* prise */
+    softPrism(q, rrect(22,L,10,8), [x,y,z+42], X, Y, Z, 18, 5);       /* prise */
     return null;
   }
   if(kind==='levage'){
-    prism(q, rrect(40,270,9,5), [x,y,z+4], X, Y, Z, 8);
-    prism(q, circle(17,24), [x,y+70,z+14], X, Y, Z, 14);
+    softPrism(q, rrect(40,270,9,6), [x,y,z+4], X, Y, Z, 8, 2.5);
+    softPrism(q, circle(17,32), [x,y+70,z+14], X, Y, Z, 16, 2);
     const lever=new Mesh();
-    prism(lever, rrect(27,330,12,6), [0,-150,36], X, Y, Z, 20);
-    prism(lever, circle(14,20), [0,0,26], X, Y, Z, 8);
-    prism(lever, rrect(31,70,13,6), [0,-280,40], X, Y, Z, 22);   /* prise */
+    softPrism(lever, rrect(27,330,13,8), [0,-150,36], X, Y, Z, 20, 6);
+    softPrism(lever, circle(14,28), [0,0,26], X, Y, Z, 10, 1);
+    softPrism(lever, rrect(31,70,14,8), [0,-280,40], X, Y, Z, 22, 7);   /* prise */
     return {mesh:lever, pivot:[x,y+70,z], angle:Math.PI};
   }
   return null;
@@ -735,7 +773,7 @@ function materialDefs(finish, finishExt, tint){
   const dark = (finish.lin[0]+finish.lin[1]+finish.lin[2])/3 < 0.08;
   const metal = finish.m>=0.5;
   const alu=(f,name)=>({name, pbrMetallicRoughness:{baseColorFactor:[...f.lin,1], metallicFactor:f.m, roughnessFactor:f.r},
-    extensions:{KHR_materials_clearcoat:{clearcoatFactor: f.m>=0.5?0.12:0.45, clearcoatRoughnessFactor:0.28}}});
+    extensions:{KHR_materials_clearcoat:{clearcoatFactor: f.m>=0.5?0.15:0.5, clearcoatRoughnessFactor:0.34}}});
   const glass = {name:'verre', pbrMetallicRoughness:{baseColorFactor:[...tint.lin,1], metallicFactor:0, roughnessFactor:tint.r},
     extensions:{
       KHR_materials_transmission:{transmissionFactor:tint.tr},
@@ -753,16 +791,14 @@ function materialDefs(finish, finishExt, tint){
     intercalaire:{name:'intercalaire', pbrMetallicRoughness:{baseColorFactor:[0.62,0.63,0.64,1],metallicFactor:0.9,roughnessFactor:0.38}},
     intercalaire_noir:{name:'intercalaire_noir', pbrMetallicRoughness:{baseColorFactor:[0.03,0.03,0.035,1],metallicFactor:0,roughnessFactor:0.55}},
     chambre:{name:'chambre', pbrMetallicRoughness:{baseColorFactor:[0.05,0.05,0.052,1],metallicFactor:0.3,roughnessFactor:0.75}},
-    verre_chant:{name:'verre_chant', pbrMetallicRoughness:{baseColorFactor:[0.16,0.36,0.30,1],metallicFactor:0,roughnessFactor:0.15}},
+    verre_chant:{name:'verre_chant', pbrMetallicRoughness:{baseColorFactor:[0.03,0.115,0.085,1],metallicFactor:0,roughnessFactor:0.06}},
     inox:{name:'inox', pbrMetallicRoughness:{baseColorFactor:[0.66,0.66,0.67,1],metallicFactor:1,roughnessFactor:0.24}},
-    quinc: dark ? {name:'quinc', pbrMetallicRoughness:{baseColorFactor:[0.022,0.022,0.024,1],metallicFactor:0.2,roughnessFactor:0.38},
-                   extensions:{KHR_materials_clearcoat:{clearcoatFactor:0.6,clearcoatRoughnessFactor:0.2}}}
+    quinc: dark ? {name:'quinc', pbrMetallicRoughness:{baseColorFactor:[0.028,0.029,0.031,1],metallicFactor:0,roughnessFactor:0.36},
+                   extensions:{KHR_materials_clearcoat:{clearcoatFactor:0.4,clearcoatRoughnessFactor:0.22}}}
                 : (metal ? {name:'quinc', pbrMetallicRoughness:{baseColorFactor:[0.75,0.75,0.76,1],metallicFactor:1,roughnessFactor:0.3}}
                          : {name:'quinc', pbrMetallicRoughness:{baseColorFactor:[...finish.lin,1],metallicFactor:finish.m,roughnessFactor:Math.max(0.25,finish.r-0.12)},
                             extensions:{KHR_materials_clearcoat:{clearcoatFactor:0.6,clearcoatRoughnessFactor:0.2}}}),
-    mur:{name:'mur', pbrMetallicRoughness:{baseColorFactor:[0.80,0.77,0.72,1],metallicFactor:0,roughnessFactor:0.92}},
-    sol:{name:'sol', pbrMetallicRoughness:{baseColorFactor:[0.55,0.50,0.44,1],metallicFactor:0,roughnessFactor:0.35}},
-    terrasse:{name:'terrasse', pbrMetallicRoughness:{baseColorFactor:[0.33,0.32,0.30,1],metallicFactor:0,roughnessFactor:0.85}},
+    brut:{name:'brut', pbrMetallicRoughness:{baseColorFactor:[0.80,0.80,0.81,1],metallicFactor:1,roughnessFactor:0.42}},
   };
 }
 
@@ -773,7 +809,7 @@ function toGLB(B, finish, finishExt, tint, opening){
      un profil sans rupture de pont thermique)                          */
   const usedMats=new Set();
   const note=m=>{ for(const k of Object.keys(m)) if(m[k].pos.length) usedMats.add(k); };
-  note(B.P.static.m); if(B.P.wall) note(B.P.wall.m);
+  note(B.P.static.m);
   for(const lf of B.P.leaves){ note(lf.m); if(lf.handle) usedMats.add('quinc'); }
   const matNames=Object.keys(defs).filter(k=>usedMats.has(k)), materials=matNames.map(k=>defs[k]);
   const accessors=[], bufferViews=[], chunks=[], meshes=[], nodes=[], animations=[];
@@ -806,7 +842,6 @@ function toGLB(B, finish, finishExt, tint, opening){
   const rootChildren=[];
   const addNode=(nd)=>{ nodes.push(nd); return nodes.length-1; };
   const sm=meshFrom(B.P.static.m,[0,0,0]); if(sm>=0) rootChildren.push(addNode({name:'dormant',mesh:sm}));
-  if(B.P.wall){ const wm=meshFrom(B.P.wall.m,[0,0,0]); rootChildren.push(addNode({name:'mur',mesh:wm})); }
 
   const anim={name:'ouvrir', samplers:[], channels:[]};
   const animBack={name:'fermer', samplers:[], channels:[]};
@@ -897,7 +932,7 @@ global.Coulissant = {
   arFamily: k => AR_FAMILY[k] || 'S90RP',
   /* largeur de vantail et passages libres, sans fabriquer le GLB */
   stats(opts){
-    const B = build(Object.assign({}, opts, {coupe:false, context:false}));
+    const B = build(Object.assign({}, opts, {coupe:false}));
     return {leafW:B.leafW, opens:B.opens, D:B.D, levage:B.levage};
   },
   make(opts, finish, finishExt, tint){

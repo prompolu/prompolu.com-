@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Genere ar/studio-clair.hdr : l'eclairage du configurateur coulissant.
 
-Variante claire de studio-hdr.py (meme format, Radiance RGBE compresse
-RLE) pour les baies coulissantes, faites de montants verticaux :
+Format Radiance RGBE compresse RLE, pour les baies coulissantes, faites de
+montants verticaux :
   - cyclo gris chaud lumineux et sol clair : une face verticale vue d'en
     haut reflete le sol, qui ne doit pas etre sombre (sinon le RAL 9006
     et l'anodise paraissent noirs) ;

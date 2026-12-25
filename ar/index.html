@@ -12,8 +12,8 @@
 <script src="vendor/qrcode.js"></script>
 <!-- ?v= : changer la valeur a chaque modification de ces scripts. Un
      telephone qui garde l'ancien fichier en cache casse la page. -->
-<script src="pergola.js?v=20261114c"></script>
-<script src="rendu.js?v=20261114b" defer></script>
+<script src="pergola.js?v=20261225a"></script>
+<script src="rendu.js?v=20261225a" defer></script>
 <style>
 :root{
   --bg:#0e1116; --panel:#161b22; --line:#242c37; --txt:#e8edf3;
@@ -176,11 +176,11 @@ model-viewer{width:100%;height:60vh;min-height:330px;max-height:460px;
   </nav>
 
   <div class="stage">
-    <model-viewer id="mv"
+    <model-viewer id="mv" data-decor='{"nom":"jardin"}'
       camera-controls touch-action="pan-y"
-      shadow-intensity="1.15" exposure="1.05" environment-image="neutral"
-      camera-orbit="35deg 74deg auto" camera-target="auto auto auto"
-      min-camera-orbit="auto auto auto" max-camera-orbit="auto auto auto"
+      shadow-intensity="1.15" environment-image="neutral"
+      camera-orbit="32deg 83deg auto" camera-target="auto auto auto"
+      min-camera-orbit="auto auto 0.4m" max-camera-orbit="auto 97deg auto"
       interaction-prompt="none"
       ar ar-modes="webxr quick-look"
       ar-scale="fixed" ar-placement="floor"
@@ -461,8 +461,7 @@ const ledBtn = document.getElementById('led');
 function paintLed(){
   ledBtn.setAttribute('aria-pressed', st.led);
   document.body.classList.toggle('night', st.led);
-  mv.exposure = st.led ? 0.42 : 1.05;
-  mv.shadowIntensity = st.led ? 0.4 : 1.15;
+  mv.dataset.decor = JSON.stringify({nom:'jardin', soir:+st.led});   /* rendu.js */
 }
 ledBtn.onclick = ()=>{
   st.led = !st.led;
@@ -516,7 +515,7 @@ function applyMaterial(){
 mv.addEventListener('load', ()=>{
   applyMaterial();
   /* recadrer : le modèle change de taille quand on change les cotes */
-  mv.cameraOrbit = '35deg 74deg auto';
+  mv.cameraOrbit = '32deg 83deg auto';
   mv.cameraTarget = 'auto auto auto';
   mv.jumpCameraToGoal();
 });
